@@ -4,169 +4,153 @@
 ## Config
 Contains all arguments used in the program. You can set them here or provide them as command line arguments.
 ### Variables
-* **data_dir**: Relative path to a directory containing your dataset.
-* **output_dir**: Relative path to a directory where output files will be saved.
-* **load_config**: Relative path to load config from file, or *None* if you don't want to load a config.
-* **filter_split**: On which split of the data to work (full, train, dev, test).
-* **cluster_type**: Which clustering type to use (identity, avg_embedding, sent2vec).
-* **source_clusters**: If you use kmeans you have to provide the number of clusters for source data.
-* **target_clusters**: If you use kmeans you have to provide the number of clusters for target data.
-* **unique**: For the avg_embedding and sent2vec methods you can specify whether the clustering should run on only the unique set of sentences, instead of the whole corpus.
-* **vocab_size**: For avg_embedding if no vocab file is provided, this number is used to build the vocab.
-* **filter_type**: Which side's entropy should the filtering consider (source, target, both).
-* **min_cluster_size**: Clusters with fewer elements won't be filtered.
-* **threshold**: Clusters/utterances with higher entropy will be filtered.
-* **clustering_method**: Whether to use kmeans or mean shift.
-* **bandwidth**: Mean shift bandwidth (radius).
-* **use_faiss**: Whether to use faiss for kmeans, which runs on the GPU.
-* **max_avg_length**: Clusters with higher average sentence length will not be filtered.
-* **max_medoid_length**: Clusters with longer medoids won't be filtered.
-* **project_path**: Store the absolute path to the repo.
+* **bleu_smoothing**: Smoothing [method](https://www.nltk.org/_modules/nltk/translate/bleu_score.html) to be used for BLEU calculation.
+* **t**: t value for confidence interval calculation.
+* **train_source**: Path to the train source file, where each line corresponds to one train input.
+* **test_source**: Path to the test source file, where each line corresponds to one test input.
+* **test_target**: Path to the test target file, where each line corresponds to one test target.
+* **text_vocab**: A file where each line is a word in the vocab.
+* **vector_vocab**: A file where each line is a word in the vocab followed by a vector.
+* **test_responses**: Path to the test model responses file, or to a directory containing different test response files.
+* **metrics**: A dict, where the keys are the 17 metrics, and the values are either 0 or 1, depending on if you want the specific metric to be computed.
 
-### save()
-Saves itself to the output directory.
-### load()
-Loads itself from the load_config path.
-
-## filter_problem.DataPoint
-A simple class that handles a string example (utterance).
+## Metrics
+Main class which computes all the metrics and saves them to the output file.
 ### Variables
-* **index**: Number of the line in the file from which this sentence was read.
-* **string**: The utterance.
-* **cluster_index**: The index of the cluster in which this DataPoint resides.
-
-### __init__(string, index)
-Initialize a DataPoint object with index and string as specified above.
-
-## Cluster
-A class that handles one cluster (containing multiple DataPoints).
-### Variables
-* **medoid**: A DataPoint object which is also the center of this cluster.
-* **elements**: List of DataPoint objects.
-* **targets**: List of DataPoint objects which are paired with elements.
-* **entropy**: Entropy of this cluster.
-* **index**: Index of this cluster.
-
-### __init__(medoid)
-Initialize the cluster with a medoid as specified above.
-
-### add_element(element)
-Add a DataPoint object to elements.
-
-### add_target(target)
-Add a DataPoint object to targets.
-
-## FilterProblem
-The abstract class which defines most functions for filtering a dataset. Subclasses should just implement the clustering function.
-
-### Variables
-* **DataPointClass**: A property which returns a reference to the DataPoint class. This is useful if subclasses want to define their own DataPoint classes.
-* **ClusterClass**: A property which returns a reference to the Cluster class. This is useful if subclasses want to define their own Cluster classes.
+* **project_path**: Path to the current file.
+* **test_responses**: Path to test responses file or directory.
 * **config**: A Config instance.
-* **tag**: Same as Config.filter_split.
-* **threshold**: Same as Config.threshold.
-* **max_avg_length**: Same as Config.max_avg_length.
-* **min_cluster_size**: Same as Config.min_cluster_size.
-* **unique**: Same as Config.unique.
-* **project_path**: Absoulet path to the repo.
-* **output_dir**: Absolute path to the output directory.
-* **input_dir**: Absoulet path to the data directory.
-* **type**: Same as Config.filter_type.
-* **clusters**: Dictionary containing a separate list of clusters for source and target data.
-* **data_points**: Dictionary containing a separate list of DataPoints for source and target data.
-* **num_clusters**: Dictionary containing the number of source and target clusters.
-* **line_counts**: Dictionary containing the number of lines for the different splits.
+* **distro**: The train data distribution of words / bigrams.
+* **vocab**: Vocab containing word vectors.
+* **input_dir**: The directory containing responses file.
+* **output_path**: Path to the output file.
+* **which_metrics**: A dict, where each metric has either 0 or 1 value depending on if it will be calculated.
+* **metrics**: A dict containing filenames and for each filename a dict containing the list of metrics (for each example).
+* **train_source**: Path to the train source file, where each line corresponds to one train input.
+* **test_source**: Path to the test source file, where each line corresponds to one test input.
+* **test_target**: Path to the test target file, where each line corresponds to one test target.
+* **text_vocab**: A file where each line is a word in the vocab.
+* **vector_vocab**: A file where each line is a word in the vocab followed by a vector.
+* **objects**: A dict containing the instances of the other Metrics classes, keyed by their name.
 
 ### __init__(config)
-Initialize all variables with a Config instance.
+Initialize the Metrics objects and other variables based on the Config instance.
 
-### build(tag)
-Counts the number of lines for all splits and build a unified *full* file containing all splits, which is saved to the input directory.
+### these_metrics(metric):
+Whether there is at least one metric in the family of metrics provided by the parameter.
+**returns**: A bool representing this.
 
-### run()
-Main function which runs the clustering/filtering process. First it checks whether cluster files are already present, because then it doesn't redo the clustering.
+### download_fasttext():
+Downloads fastText word embeddings.
 
-### read_inputs(tag)
-This is the first function in the pipeline, which reads the dataset and stores it in DataPoint objects.
+### get_vocab():
+Builds a vocab based on the training data file.
 
-### load_clusters(source_path, target_path)
-Loads both source and target clusters from the given paths.
+### get_fast_text_embedding():
+Generate the fast text embeddings for the vocab. Also generate the vocab if necessary.
 
-### clustering(tag)
-The clustering itself, subclasses have to implement this.
+### delete_from_metrics(metric_list):
+Set to 0 a list of metrics, so they won't be computed.
 
-### get_filtered_indices(tag)
-Calculate the entropy of each cluster and based on the entropy threshold compute a list containing the clusters that should be filtered out.  
-**returns**: List of indices of clusters that should be filtered.
+### build_vocab():
+Load the vocab from file.
 
-### filtering()
-Main filtering function. Creates files in which filtering output will be saved, and calls all other functions.
+### run():
+Main loop to compute metrics for all files.
 
-### save_filtered_data(source_indices, target_indices, file_dict)
-Filters the data based on the provided indices and then saves it accordingly to the splits.  
-**source_indices**: The indices of source clusters that should be filtered.  
-**target_indices**: The indices of target clusters that should be filtered.  
-**file_dict**: A dictionary containing all output files.
+### write_metrics():
+Compute mean, standard deviance, and confidence interval of metrics and save them to output file.
 
-### save_clusters(tag)
-After clustering the clusters and their elements are saved to the output directory for later reuse.
-
-### open_6_files()
-Opens output files for the different splits.
-**returns**: A list of 6 file objects.
-
-## Identity
-The simplest version of clustering, where only identical sentences get in one cluster. Basically filtering at the sentence level.
-
-### clustering(tag)
-Builds the cluster objects based on the data, and assigns elements and targets to them.
-
-## semantic_clustering.DataPoint
-A subclass of the original DataPoint object, which is used in semantic clustering problems.
-
+## EmbeddingMetrics
+A class to handle embedding-average, -extrema, -greedy as described [here](https://aclweb.org/anthology/D16-1230).
 ### Variables
-* **meaning_vector**: The vector representation of the sentence.
+* **vocab**: Dict containing the vocab and word vectors.
+* **emb_dim**: Embedding dimension of word vectors.
+* **distro**: Training data distribution of words.
+* **average**: Whether to compute embedding-average.
+* **metrics**: Dict containing the metric lists.
 
-### __init__(string, index, meaning_vector)
-Calls the super of the parent class, and additionally stores the given meaning_vector.
+### __init__(vocab, distro, emb_dim, average):
+Initialize the provided parameters.
 
-## SemanticClustering
-An abstract subclass of FilterProblem. This is the parent class for all clustering-based algorithms.
+### update_metrics(resp_words, gt_words, source_words):
+Compute the metrics for the provided example sentence (as word list).
 
+### avg_embedding(words):
+Compute the average word embedding.
+**return**: An np.array representation
+
+### extrema_embedding(words):
+Compute the extrema embedding.
+**return**: An np.array representation.
+
+### greedy_embedding(words1, words2):
+Compute the greedy score from one side.
+**returns**: A float, the greedy score.
+
+## CoherenceMetrics:
+Handles the computation of [coherence](https://arxiv.org/pdf/1809.06873.pdf).
+
+## DivergenceMetrics:
+Handles the computation of the KL [divergence](https://arxiv.org/abs/1905.05471).
 ### Variables
-* **DataPointClass**: The original is redefined to use it's own DataPoint class.
-* **unique_data**: Dictionary containing lists of DataPoints separately for source and target data. Only used when clustering unique utterances.
+* **vocab**: A dict containing word vectors of the vocab.
+* **gt_path**: Path to the ground truth file.
+* **metrics**: A dict containing the metric lists.
 
-### clustering(tag)
-Does the clustering and fills the lists of clusters.
+### __init__(vocab, gt_path):
+Initialize the given parameters.
 
-### read_inputs(tag)
-Overrides the original by adding the reading of sentence vectors from files. If the files are not found it calls the subclass specific embedding generator.
+### update_metrics(resp, gt_words, source):
+Compute the metrics for the provided example sentence (as word list).
 
-### generate_embeddings(tag)
-Generate a vector for each sentence in the data, should be implemented by subclass.
+### setup(filename):
+Setup the ground truth and test distributions from the given filename.
 
-### calculate_centroids(tag)
-Runs either mean shift or kmeans to determine the centroids of clusters in the data.  
-**returns**: The centroid objects.
+### filter_distros(test, true):
+Only keep the intersection of the two dictionaries.
+**returns**: The filtered dictionaries.
 
-## AverageWordEmbedding
-Subclass of SemanticClustering, where the meaning vector of the sentence is created by the weighted average of the word vectors.
+## BleuMetrics
+Handles the computation of [BLEU score](https://www.aclweb.org/anthology/P02-1040).
+### Variables
+* **metrics**: Dict containing the metric lists.
+* **smoothing**: The smoothing method from nltk.
 
-### download_fasttext()
-Downloads FastText word embeddings in the input dir.
+### __init__(smoothing):
+Initialize the smoothing function.
 
-### get_vocab(vocab_path)
-Builds a vocab based on the data and saves it to the given path.
+### update_metrics(resp, gt, source):
+Compute the metrics for the provided example sentence (as word list).
 
-### get_fast_text_embeddings()
-Goes through the vocab and the FastText embeddings, and saves to vocab.npy only the embeddings of the words which are in the vocab.
+## EntropyMetrics:
+Handles the computation of [entropy metrics](http://www.cs.toronto.edu/~lcharlin/papers/vhred_aaai17.pdf).
+### Variables
+* **vocab**: Dict containing the word vectors of the vocab.
+* **distro**: Dict containing the training data word distribution.
+* **metrics**: Dict containing the metric lists.
 
-### generate_embeddings(tag, vector_path)
-If a file containing the word vectors is not found then it runs the above functions, otherwise, it loads the vectors and calculates the average word embedding for each sentence in the data and saves this to the given path.
+### __init__(vocab, distro):
+Initialize the given parameters.
 
-## Sent2vec
-Subclass of SemanticClustering where the sentence representations are computed with [Sent2Vec](https://github.com/epfml/sent2vec). Currently it only works if sentence embeddings are provided in the input directory.
+### update_metrics(resp_words, gt_wprds, source_words):
+Compute the metrics for the provided example sentence (as word list).
 
-### generate_embeddings(tag, vector_path)
-Currently this only prints that sentence embeddings were not found and then exists the program since it can't continue without them.
+## DistinctMetrics
+Handles the computation of [distinct-1 and distinct-2](https://www.aclweb.org/anthology/N16-1014)
+### Variables
+* **vocab**: Dict containing word vectors of the vocab.
+* **metrics**: Dict containing the metric lists.
+
+### __init__(vocab):
+Initialize the given parameters.
+
+### distinct(distro):
+Calculate the distinct value for a distribution.
+**returns**: A float.
+
+### calculate_metrics(filename):
+Calculate distinct metrics for a given file.
+
+### update_metrics(a, s, d):
+Ghost function.
