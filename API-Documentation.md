@@ -1,4 +1,3 @@
-# Class Diagram
 <a><img src="https://github.com/ricsinaruto/dialog-eval/blob/master/docs/class_diagram.png" align="top" height="500" ></a>
 
 ## Config
